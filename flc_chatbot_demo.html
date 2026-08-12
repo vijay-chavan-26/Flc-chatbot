@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FLC Assist — Chatbot Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#16233a;
+    --ink-2:#1f3050;
+    --paper:#f6f2e9;
+    --paper-2:#ffffff;
+    --line:#ddd4bf;
+    --gold:#b8863f;
+    --green:#2f6f5e;
+    --brick:#a8452f;
+    --text:#1c2433;
+    --text-soft:#65708a;
+    --on-ink:#eef1ec;
+    --on-ink-soft:#a9b6cc;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    font-family:'Inter',sans-serif;
+    background:
+      radial-gradient(1200px 600px at 15% -10%, #22345612 0%, transparent 60%),
+      var(--paper);
+    color:var(--text);
+    display:flex;
+    align-items:stretch;
+    justify-content:center;
+    min-height:100vh;
+    padding:28px 16px;
+  }
+  .shell{
+    width:100%;
+    max-width:1120px;
+    display:grid;
+    grid-template-columns:300px 1fr;
+    gap:22px;
+  }
+  @media (max-width:860px){
+    .shell{grid-template-columns:1fr;}
+    .sidebar{order:2;}
+  }
+
+  /* ---------- Sidebar ---------- */
+  .sidebar{
+    background:var(--ink);
+    color:var(--on-ink);
+    border-radius:18px;
+    padding:28px 24px;
+    display:flex;
+    flex-direction:column;
+    gap:26px;
+    position:relative;
+    overflow:hidden;
+  }
+  .sidebar::before{
+    content:"";
+    position:absolute;
+    inset:0;
+    background:radial-gradient(500px 260px at 100% 0%, #b8863f22 0%, transparent 65%);
+    pointer-events:none;
+  }
+  .brand-eyebrow{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--gold);
+  }
+  .brand-title{
+    font-family:'Fraunces',serif;
+    font-size:26px;
+    font-weight:500;
+    line-height:1.15;
+    margin:6px 0 2px;
+  }
+  .brand-sub{
+    font-size:13px;
+    color:var(--on-ink-soft);
+    line-height:1.5;
+  }
+  .tracker{
+    display:flex;
+    flex-direction:column;
+    gap:0;
+    margin-top:4px;
+  }
+  .tstep{
+    display:flex;
+    gap:12px;
+    padding:11px 0;
+    position:relative;
+  }
+  .tstep .rail{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    width:20px;
+  }
+  .tstep .dot{
+    width:10px;height:10px;border-radius:50%;
+    border:2px solid #4a5a7a;
+    background:transparent;
+    flex-shrink:0;
+    transition:all .25s ease;
+  }
+  .tstep .stem{
+    width:2px;flex:1;background:#33415f;margin-top:2px;
+  }
+  .tstep:last-child .stem{display:none;}
+  .tstep .label{
+    font-size:13.5px;
+    padding-top:-2px;
+    color:var(--on-ink-soft);
+    font-weight:500;
+    transition:color .25s ease;
+  }
+  .tstep.active .dot{background:var(--gold);border-color:var(--gold);box-shadow:0 0 0 4px #b8863f2b;}
+  .tstep.active .label{color:#fff;}
+  .tstep.done .dot{background:var(--green);border-color:var(--green);}
+  .tstep.done .stem{background:var(--green);}
+  .tstep.done .label{color:var(--on-ink-soft);}
+
+  .sidebar-foot{
+    margin-top:auto;
+    border-top:1px solid #2b3c5c;
+    padding-top:16px;
+  }
+  .restart-btn{
+    width:100%;
+    background:transparent;
+    border:1px solid #3c4d70;
+    color:var(--on-ink);
+    padding:10px 14px;
+    border-radius:10px;
+    font-family:'Inter',sans-serif;
+    font-size:13px;
+    font-weight:600;
+    cursor:pointer;
+    transition:.2s;
+  }
+  .restart-btn:hover{background:#22335690;border-color:var(--gold);}
+
+  .sandbox-note{
+    font-size:11.5px;
+    color:var(--on-ink-soft);
+    line-height:1.5;
+    margin-top:12px;
+  }
+  .sandbox-note code{
+    font-family:'IBM Plex Mono',monospace;
+    background:#0f1c33;
+    padding:1px 5px;
+    border-radius:4px;
+    color:#e6c98a;
+  }
+
+  /* ---------- Chat panel ---------- */
+  .chat-panel{
+    background:var(--paper-2);
+    border-radius:18px;
+    border:1px solid var(--line);
+    display:flex;
+    flex-direction:column;
+    height:min(760px, 84vh);
+    overflow:hidden;
+    box-shadow:0 18px 50px -20px #16233a2b;
+  }
+  .chat-header{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    padding:16px 20px;
+    border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,#fff, #fbf9f4);
+  }
+  .avatar{
+    width:38px;height:38px;border-radius:50%;
+    background:var(--ink);
+    display:flex;align-items:center;justify-content:center;
+    font-family:'Fraunces',serif;color:var(--gold);font-weight:600;
+    flex-shrink:0;
+  }
+  .chat-header h2{
+    font-family:'Fraunces',serif;
+    font-size:16.5px;font-weight:500;margin:0;color:var(--ink);
+  }
+  .chat-header p{
+    margin:1px 0 0;font-size:12px;color:var(--text-soft);
+    display:flex;align-items:center;gap:6px;
+  }
+  .status-dot{width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block;}
+
+  .messages{
+    flex:1;
+    overflow-y:auto;
+    padding:22px 20px;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+    background:
+      linear-gradient(180deg, transparent 0%, transparent 100%),
+      repeating-linear-gradient(0deg, transparent, transparent 39px, #16233a05 40px);
+  }
+  .row{display:flex; gap:9px; max-width:100%;}
+  .row.user{justify-content:flex-end;}
+  .bubble{
+    max-width:74%;
+    padding:11px 14px;
+    border-radius:14px;
+    font-size:14px;
+    line-height:1.5;
+    white-space:pre-wrap;
+  }
+  .row.bot .bubble{
+    background:#fff;
+    border:1px solid var(--line);
+    color:var(--text);
+    border-top-left-radius:4px;
+  }
+  .row.user .bubble{
+    background:var(--ink);
+    color:var(--on-ink);
+    border-top-right-radius:4px;
+  }
+  .mini-avatar{
+    width:26px;height:26px;border-radius:50%;flex-shrink:0;
+    display:flex;align-items:center;justify-content:center;
+    font-size:11px;font-weight:700;font-family:'IBM Plex Mono',monospace;
+    background:var(--ink);color:var(--gold);
+    margin-top:2px;
+  }
+
+  .trace-card{
+    align-self:flex-start;
+    max-width:88%;
+    background:#0f1c33;
+    color:#c9d6ee;
+    border-radius:12px;
+    padding:10px 13px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11.5px;
+    line-height:1.6;
+    border:1px solid #2a3c5f;
+  }
+  .trace-card .tag{
+    color:#e6c98a;font-weight:600;letter-spacing:.03em;
+  }
+
+  .typing{
+    display:flex;gap:4px;align-items:center;
+    background:#fff;border:1px solid var(--line);
+    padding:12px 15px;border-radius:14px;border-top-left-radius:4px;
+    width:fit-content;
+  }
+  .typing span{
+    width:6px;height:6px;border-radius:50%;background:#b8b2a0;
+    animation:blink 1.2s infinite ease-in-out;
+  }
+  .typing span:nth-child(2){animation-delay:.2s;}
+  .typing span:nth-child(3){animation-delay:.4s;}
+  @keyframes blink{0%,80%,100%{opacity:.25;}40%{opacity:1;}}
+
+  /* input area */
+  .input-area{
+    border-top:1px solid var(--line);
+    padding:14px 18px 16px;
+    background:#fdfcf9;
+  }
+  .chips{
+    display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;
+  }
+  .chip{
+    background:#fff;
+    border:1.4px solid var(--ink);
+    color:var(--ink);
+    padding:8px 14px;
+    border-radius:999px;
+    font-size:13px;
+    font-weight:600;
+    cursor:pointer;
+    transition:.15s;
+    font-family:'Inter',sans-serif;
+  }
+  .chip:hover{background:var(--ink);color:#fff;}
+  .chip.secondary{border-color:#b7bfcf;color:var(--text-soft);}
+  .chip.secondary:hover{background:var(--text-soft);color:#fff;}
+
+  .text-row{display:flex;gap:8px;}
+  .text-row input[type=text]{
+    flex:1;
+    border:1.4px solid var(--line);
+    border-radius:10px;
+    padding:11px 13px;
+    font-size:14px;
+    font-family:'Inter',sans-serif;
+    outline:none;
+    background:#fff;
+  }
+  .text-row input[type=text]:focus{border-color:var(--gold);}
+  .text-row button{
+    background:var(--ink);
+    color:#fff;
+    border:none;
+    border-radius:10px;
+    padding:0 18px;
+    font-weight:600;
+    font-size:13.5px;
+    cursor:pointer;
+  }
+  .text-row button:disabled{opacity:.4;cursor:not-allowed;}
+  .hint{font-size:11.5px;color:var(--text-soft);margin-top:7px;}
+
+  .form-card{
+    background:#fff;border:1px solid var(--line);border-radius:12px;
+    padding:16px;max-width:100%;
+  }
+  .form-card h4{
+    margin:0 0 10px;font-family:'Fraunces',serif;font-size:15px;color:var(--ink);
+  }
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;}
+  .form-field{display:flex;flex-direction:column;gap:4px;}
+  .form-field label{font-size:11px;color:var(--text-soft);font-weight:600;text-transform:uppercase;letter-spacing:.04em;}
+  .form-field .val{font-size:13.5px;color:var(--text);background:#f6f3ec;padding:7px 9px;border-radius:7px;}
+  .form-field textarea{
+    border:1.4px solid var(--line);border-radius:8px;padding:8px 10px;font-family:'Inter',sans-serif;
+    font-size:13.5px;resize:vertical;min-height:56px;
+  }
+  .attach-btn{
+    border:1.4px dashed #b7bfcf;background:#fbfaf7;border-radius:8px;
+    padding:9px;font-size:12.5px;color:var(--text-soft);text-align:center;cursor:pointer;
+  }
+  .attach-btn.on{border-color:var(--green);color:var(--green);background:#eef7f4;font-weight:600;}
+  .form-submit{
+    margin-top:10px;width:100%;background:var(--green);color:#fff;border:none;
+    padding:10px;border-radius:9px;font-weight:700;font-size:13.5px;cursor:pointer;
+  }
+
+  ::-webkit-scrollbar{width:8px;}
+  ::-webkit-scrollbar-thumb{background:#d9d0bb;border-radius:8px;}
+</style>
+</head>
+<body>
+
+<div class="shell">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div>
+      <div class="brand-eyebrow">SSP · Servicing Assistant</div>
+      <div class="brand-title">FLC Assist</div>
+      <div class="brand-sub">Live demo of the Free Look Cancellation chatbot journey — from authentication to ticket resolution.</div>
+    </div>
+
+    <div class="tracker" id="tracker">
+      <div class="tstep" data-step="0"><div class="rail"><div class="dot"></div><div class="stem"></div></div><div class="label">Authenticate</div></div>
+      <div class="tstep" data-step="1"><div class="rail"><div class="dot"></div><div class="stem"></div></div><div class="label">Access &amp; session</div></div>
+      <div class="tstep" data-step="2"><div class="rail"><div class="dot"></div><div class="stem"></div></div><div class="label">Select service</div></div>
+      <div class="tstep" data-step="3"><div class="rail"><div class="dot"></div><div class="stem"></div></div><div class="label">Verify policy</div></div>
+      <div class="tstep" data-step="4"><div class="rail"><div class="dot"></div><div class="stem"></div></div><div class="label">Eligibility check</div></div>
+      <div class="tstep" data-step="5"><div class="rail"><div class="dot"></div></div><div class="label">Resolution</div></div>
+    </div>
+
+    <div class="sidebar-foot">
+      <button class="restart-btn" onclick="restartDemo()">↺ Restart demo</button>
+      <div class="sandbox-note">
+        Try policy numbers <code>POL1001</code> (has CRM record), <code>POL1002</code> (eligible, no CRM record) or <code>POL1003</code> (not eligible). DOB format: <code>DD-MM-YYYY</code>.
+      </div>
+    </div>
+  </div>
+
+  <!-- CHAT PANEL -->
+  <div class="chat-panel">
+    <div class="chat-header">
+      <div class="avatar">F</div>
+      <div>
+        <h2>FLC Assist</h2>
+        <p><span class="status-dot"></span> Connected to SSP session</p>
+      </div>
+    </div>
+    <div class="messages" id="messages"></div>
+    <div class="input-area">
+      <div class="chips" id="chips"></div>
+      <div class="text-row" id="textRow" style="display:none;">
+        <input type="text" id="textInput" placeholder="Type here…" autocomplete="off"/>
+        <button id="sendBtn" onclick="submitText()">Send</button>
+      </div>
+      <div class="hint" id="hint"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------------- mock backend data ---------------- */
+const POLICIES = {
+  "POL1001": {
+    name: "Aditi Sharma", product: "Secure Life Growth Plan", dob: "14-05-1990",
+    crm: { hasData: true, status: "FLC Initiated", requestDate: "01-08-2026", refundAmount: "₹1,24,500", remarks: "Under process with the finance team" },
+    ngin: null
+  },
+  "POL1002": {
+    name: "Rahul Mehta", product: "Wealth Secure Plus", dob: "02-11-1988",
+    crm: { hasData: false },
+    ngin: { eligible: true, expiryDate: "20-08-2026", freeLookDays: 15 }
+  },
+  "POL1003": {
+    name: "Neha Verma", product: "Family Health Shield", dob: "22-03-1995",
+    crm: { hasData: false },
+    ngin: { eligible: false, expiryDate: "10-06-2026", freeLookDays: 15 }
+  }
+};
+
+/* ---------------- state ---------------- */
+let ctx = { policyNumber: null, policy: null, attempts: 0, attached: false };
+
+const messagesEl = document.getElementById('messages');
+const chipsEl = document.getElementById('chips');
+const textRow = document.getElementById('textRow');
+const textInput = document.getElementById('textInput');
+const hintEl = document.getElementById('hint');
+let onTextSubmit = null;
+
+textInput.addEventListener('keydown', e=>{ if(e.key==='Enter') submitText(); });
+
+/* ---------------- render helpers ---------------- */
+function scrollDown(){ messagesEl.scrollTop = messagesEl.scrollHeight; }
+
+function addBot(html, delay=550){
+  return new Promise(res=>{
+    const typing = document.createElement('div');
+    typing.className='row bot';
+    typing.innerHTML = `<div class="mini-avatar">F</div><div class="typing"><span></span><span></span><span></span></div>`;
+    messagesEl.appendChild(typing); scrollDown();
+    setTimeout(()=>{
+      typing.remove();
+      const row = document.createElement('div');
+      row.className='row bot';
+      row.innerHTML = `<div class="mini-avatar">F</div><div class="bubble">${html}</div>`;
+      messagesEl.appendChild(row); scrollDown();
+      res();
+    }, delay);
+  });
+}
+
+function addUser(text){
+  const row = document.createElement('div');
+  row.className='row user';
+  row.innerHTML = `<div class="bubble">${text}</div>`;
+  messagesEl.appendChild(row); scrollDown();
+}
+
+function addTrace(tag, obj){
+  return new Promise(res=>{
+    setTimeout(()=>{
+      const el = document.createElement('div');
+      el.className='trace-card';
+      el.innerHTML = `<span class="tag">${tag}</span>\n${JSON.stringify(obj, null, 2)}`;
+      messagesEl.appendChild(el); scrollDown();
+      res();
+    }, 450);
+  });
+}
+
+function clearInputs(){
+  chipsEl.innerHTML=''; textRow.style.display='none'; hintEl.textContent=''; onTextSubmit=null;
+}
+
+function showChips(options){
+  clearInputs();
+  options.forEach(opt=>{
+    const b = document.createElement('button');
+    b.className = 'chip' + (opt.secondary ? ' secondary':'');
+    b.textContent = opt.label;
+    b.onclick = ()=>{ addUser(opt.label); clearInputs(); opt.action(); };
+    chipsEl.appendChild(b);
+  });
+}
+
+function showTextInput(placeholder, hint, handler){
+  clearInputs();
+  textRow.style.display='flex';
+  textInput.placeholder = placeholder;
+  textInput.value='';
+  hintEl.textContent = hint || '';
+  onTextSubmit = handler;
+  textInput.focus();
+}
+
+function submitText(){
+  const v = textInput.value.trim();
+  if(!v || !onTextSubmit) return;
+  addUser(v);
+  const handler = onTextSubmit;
+  clearInputs();
+  handler(v);
+}
+
+function showForm(policy){
+  clearInputs();
+  const wrap = document.createElement('div');
+  wrap.className='row bot';
+  wrap.innerHTML = `<div class="mini-avatar">F</div><div class="form-card" id="excForm">
+    <h4>Exception ticket details</h4>
+    <div class="form-grid">
+      <div class="form-field"><label>Policyholder</label><div class="val">${policy.name}</div></div>
+      <div class="form-field"><label>Policy number</label><div class="val">${ctx.policyNumber}</div></div>
+      <div class="form-field"><label>Product</label><div class="val">${policy.product}</div></div>
+      <div class="form-field"><label>Request type</label><div class="val">Free Look Cancellation — Exception</div></div>
+    </div>
+    <div class="form-field" style="margin-bottom:10px;">
+      <label>Reason / description</label>
+      <textarea id="excDesc" placeholder="Explain why an exception should be considered…"></textarea>
+    </div>
+    <div class="attach-btn" id="attachBtn">📎 Attach supporting documents</div>
+    <button class="form-submit" id="submitExc">Raise exception ticket</button>
+  </div>`;
+  messagesEl.appendChild(wrap); scrollDown();
+
+  const attachBtn = wrap.querySelector('#attachBtn');
+  attachBtn.onclick = ()=>{
+    ctx.attached = !ctx.attached;
+    attachBtn.classList.toggle('on', ctx.attached);
+    attachBtn.textContent = ctx.attached ? '✓ 1 file attached — signed_request.pdf' : '📎 Attach supporting documents';
+  };
+  wrap.querySelector('#submitExc').onclick = ()=>{
+    const desc = wrap.querySelector('#excDesc').value.trim() || '(no description provided)';
+    wrap.querySelector('#submitExc').disabled = true;
+    wrap.querySelector('#submitExc').textContent = 'Submitting…';
+    setTimeout(()=> raiseExceptionTicket(policy, desc), 700);
+  };
+}
+
+function setStep(i){
+  document.querySelectorAll('.tstep').forEach(el=>{
+    const s = +el.dataset.step;
+    el.classList.remove('active','done');
+    if(s < i) el.classList.add('done');
+    if(s === i) el.classList.add('active');
+  });
+}
+
+/* ---------------- conversation flow ---------------- */
+async function startDemo(){
+  ctx = { policyNumber:null, policy:null, attempts:0, attached:false };
+  messagesEl.innerHTML=''; clearInputs();
+  setStep(0);
+  await addBot("Connecting to your session…");
+  await addTrace("AUTH.request", { channel:"SSP", token:"●●●●-●●●●-9f2c" });
+  await addTrace("AUTH.response", { authenticated:true, entitlement:"POLICY_SERVICING", chatbotAccess:true });
+  setStep(1);
+  await addBot("You're authenticated, and your session is active. Chat support is available for your account. ✅");
+  await addBot("Hi, I'm <b>FLC Assist</b>. How can I help you today?");
+  setStep(2);
+  showChips([
+    { label:"Free Look Cancellation", action: askPolicyNumber },
+    { label:"Something else", secondary:true, action: async ()=>{
+        await addBot("Right now I can only help with <b>Free Look Cancellation</b> requests. Please choose that option to continue, or reach a servicing officer for other queries.");
+        showChips([{ label:"Free Look Cancellation", action: askPolicyNumber }]);
+      }}
+  ]);
+}
+
+async function askPolicyNumber(){
+  setStep(3);
+  await addBot("Sure — let's start your Free Look Cancellation request. What's your <b>policy number</b>?");
+  showTextInput("e.g. POL1001", "Enter the policy number exactly as printed on your policy document.", handlePolicyNumber);
+}
+
+async function handlePolicyNumber(value){
+  const pn = value.toUpperCase().trim();
+  await addBot(`Looking up policy <b>${pn}</b>…`);
+  await addTrace("GET /policy-details", { policyNumber: pn });
+  const policy = POLICIES[pn];
+  if(!policy){
+    await addTrace("policy-details.response", { found:false });
+    await addBot("I couldn't find that policy number. Please re-enter your policy number — I can only proceed with a valid, registered policy.");
+    showTextInput("e.g. POL1001", "Enter a valid policy number.", handlePolicyNumber);
+    return;
+  }
+  await addTrace("policy-details.response", { found:true, product: policy.product, status:"active" });
+  ctx.policyNumber = pn;
+  ctx.policy = policy;
+  await addBot(`Thanks. To confirm it's really you, please enter the <b>date of birth</b> on record (DD-MM-YYYY).`);
+  showTextInput("DD-MM-YYYY", "This is used only to verify your identity against the policy.", handleDob);
+}
+
+async function handleDob(value){
+  await addBot("Verifying your details…");
+  await addTrace("verify.request", { policyNumber: ctx.policyNumber, dob: value });
+  const ok = value.trim() === ctx.policy.dob;
+  if(!ok){
+    ctx.attempts++;
+    await addTrace("verify.response", { verified:false });
+    if(ctx.attempts >= 3){
+      await addBot("I'm unable to verify these details after multiple attempts. For your security, please restart the request or contact a servicing officer.");
+      showChips([{ label:"Restart request", action: startDemo }]);
+      return;
+    }
+    await addBot("Those details don't match our records. Let's try again — please re-enter your <b>policy number</b>.");
+    showTextInput("e.g. POL1001", "Enter the policy number exactly as printed on your policy document.", handlePolicyNumber);
+    return;
+  }
+  await addTrace("verify.response", { verified:true, policyholder: ctx.policy.name });
+  await addBot(`Verified — thank you, ${ctx.policy.name.split(' ')[0]}.`);
+  setStep(4);
+  await runSroCheck();
+}
+
+async function runSroCheck(){
+  await addBot("Checking your Free Look Cancellation eligibility, one moment…");
+  await addTrace("GET /sro-check", { policyNumber: ctx.policyNumber });
+  const { crm, ngin } = ctx.policy;
+  await addTrace("sro-check.response", { crm, ngin });
+
+  if(crm.hasData){
+    await handleCrmHasData(crm);
+  } else {
+    await handleNginCheck(ngin);
+  }
+}
+
+async function handleCrmHasData(crm){
+  await addBot(
+    `Here are your existing FLC request details:\n\n` +
+    `• <b>Status:</b> ${crm.status}\n` +
+    `• <b>Requested on:</b> ${crm.requestDate}\n` +
+    `• <b>Refund amount:</b> ${crm.refundAmount}\n` +
+    `• <b>Remarks:</b> ${crm.remarks}`
+  );
+  setStep(5);
+  await addBot("Is there anything else I can help you with regarding this request?");
+  showChips([{ label:"Start a new request", action: startDemo }]);
+}
+
+async function handleNginCheck(ngin){
+  if(ngin.eligible){
+    await addBot(
+      `Good news — your policy is <b>eligible for Free Look Cancellation</b> (window valid until ${ngin.expiryDate}).\n\n` +
+      `Please raise your cancellation request through <b>CRM</b> or <b>LACP</b> to proceed.`
+    );
+    setStep(5);
+    showChips([{ label:"Start a new request", action: startDemo }]);
+    return;
+  }
+  await addBot(
+    `I'm sorry — this policy is <b>not eligible for Free Look Cancellation</b>. The free-look window expired on ${ngin.expiryDate}.`
+  );
+  await addBot("Would you like to raise an exception ticket for manual review?");
+  showChips([
+    { label:"Yes, raise exception ticket", action: ()=> showForm(ctx.policy) },
+    { label:"No, thanks", secondary:true, action: async ()=>{
+        setStep(5);
+        await addBot("Understood — no ticket has been raised. Is there anything else I can help with?");
+        showChips([{ label:"Start a new request", action: startDemo }]);
+      }}
+  ]);
+}
+
+async function raiseExceptionTicket(policy, desc){
+  await addTrace("POST /exception-ticket", {
+    policyNumber: ctx.policyNumber,
+    policyholder: policy.name,
+    product: policy.product,
+    description: desc,
+    attachment: ctx.attached ? "signed_request.pdf" : "none"
+  });
+  await addTrace("exception-ticket.response", { ticketId: "EXC-" + Math.floor(100000+Math.random()*900000), status:"Raised" });
+  await addBot(`Your exception ticket has been raised successfully. Our team will review it and get back to you.`);
+  setStep(5);
+  await addBot("Is there anything else I can help you with?");
+  showChips([{ label:"Start a new request", action: startDemo }]);
+}
+
+function restartDemo(){ startDemo(); }
+
+/* boot */
+startDemo();
+</script>
+</body>
+</html>

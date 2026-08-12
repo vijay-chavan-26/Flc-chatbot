@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>FLC Chatbot Flow</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 24px;
+  }
+  h1 {
+    text-align: center;
+    font-size: 22px;
+    font-weight: 600;
+    margin-bottom: 4px;
+    color: #f8fafc;
+  }
+  p.subtitle {
+    text-align: center;
+    color: #94a3b8;
+    margin-top: 0;
+    margin-bottom: 24px;
+    font-size: 14px;
+  }
+  .card {
+    background: #111827;
+    border: 1px solid #1f2937;
+    border-radius: 12px;
+    padding: 20px;
+    max-width: 1100px;
+    margin: 0 auto;
+    overflow-x: auto;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+  }
+  .mermaid { display: flex; justify-content: center; }
+  .legend {
+    max-width: 1100px;
+    margin: 20px auto 0;
+    font-size: 13px;
+    color: #94a3b8;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<h1>Free Look Cancellation (FLC) Chatbot — Flow Diagram</h1>
+<p class="subtitle">Authentication → Intent Selection → Policy Verification → CRM/NGIN Eligibility → Ticket Raising</p>
+
+<div class="card">
+  <div class="mermaid">
+flowchart TD
+    A(["User comes to Chatbot"]) --> B["Authenticate User"]
+    B --> C{"Does user have<br/>access to chatbot?"}
+    C -- "No" --> C1(["Show Access Denied Message<br/>End"])
+    C -- "Yes" --> D["Show Chat option in SSP<br/>User session starts"]
+    D --> E["Bot: 'How can I help you today?'<br/>Show options"]
+    E --> F["User selects:<br/>Free Look Cancellation (FLC)"]
+    F --> G["Bot asks: Enter Policy Number"]
+    G --> H["Call Policy Details API"]
+    H --> I["Bot asks: Enter DOB to confirm"]
+    I --> J["User enters DOB"]
+    J --> K{"Policy Number + DOB<br/>verified?"}
+    K -- "Invalid" --> L["Show error message<br/>Restrict user to bot's<br/>defined conditions only"]
+    L --> G
+    K -- "Valid" --> M["Call SRO API<br/>against Policy Number"]
+    M --> N{"CRM object has<br/>data in response?"}
+    N -- "Yes" --> O["Show FLC details<br/>(status & other CRM info)"]
+    O --> Z1(["End"])
+    N -- "No / Empty" --> P["Check NGIN object in response"]
+    P --> Q{"Policy eligible for FLC?<br/>(check expiry field)"}
+    Q -- "Eligible" --> R["Reply: 'You are eligible for FLC.<br/>Please raise ticket from CRM or LACP'"]
+    R --> Z2(["End"])
+    Q -- "Not Eligible" --> S["Show message:<br/>'Policy is not eligible for FLC'"]
+    S --> T{"Does user still want to<br/>raise an exception ticket?"}
+    T -- "Yes" --> U["Show form: user details,<br/>product details, description,<br/>attachments"]
+    U --> V["Raise Exception Ticket"]
+    V --> Z3(["End"])
+    T -- "No" --> Z4(["Return to Main Menu / End"])
+
+    classDef startEnd fill:#0f766e,stroke:#134e4a,stroke-width:1px,color:#f0fdfa;
+    classDef process fill:#1e3a5f,stroke:#1e40af,stroke-width:1px,color:#e0f2fe;
+    classDef decision fill:#7c2d12,stroke:#9a3412,stroke-width:1px,color:#fff7ed;
+    classDef apiCall fill:#4c1d95,stroke:#6d28d9,stroke-width:1px,color:#f5f3ff;
+
+    class A,C1,Z1,Z2,Z3,Z4 startEnd;
+    class B,D,E,F,G,I,J,L,O,P,R,S,U,V process;
+    class C,K,N,Q,T decision;
+    class H,M apiCall;
+  </div>
+</div>
+
+<p class="legend">
+  🟢 Teal = Start/End &nbsp;&nbsp;|&nbsp;&nbsp; 🔵 Blue = Process/Message step &nbsp;&nbsp;|&nbsp;&nbsp;
+  🟣 Purple = API Call &nbsp;&nbsp;|&nbsp;&nbsp; 🟠 Orange = Decision point
+</p>
+
+<script>
+  mermaid.initialize({ startOnLoad: true, theme: 'dark', flowchart: { curve: 'basis' } });
+</script>
+
+</body>
+</html>
