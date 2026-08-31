@@ -1,0 +1,3484 @@
+Scalable Zero-AI / Rule-Based Chatbot Platform
+
+Complete End-to-End Architecture, Workflow, Backend, Frontend, Database, Scalability and Future LLM Integration Plan
+
+---
+
+1. Project Objective
+
+Build a highly scalable conversational platform where:
+
+- Multiple users can use the chatbot simultaneously.
+- Every user's session is persisted.
+- Every question/message asked by the user is stored.
+- The chatbot first identifies what the user wants.
+- There may be approximately 50 different services.
+- Every service can have its own:
+  - workflow
+  - questions
+  - validations
+  - conditions
+  - business rules
+  - database operations
+  - external API integrations
+  - response logic
+  - error handling
+  - retry handling
+  - frontend UI requirements
+- New services can be added without modifying the entire chatbot.
+- The frontend should remain generic.
+- The backend should own conversation state and business logic.
+- The architecture should support future LLM integration without requiring a complete rewrite.
+
+---
+
+2. Core Architectural Principle
+
+Do NOT build:
+
+Chatbot
+   |
+   ├── Service 1
+   ├── Service 2
+   ├── Service 3
+   ├── ...
+   └── Service 50
+
+inside one enormous service class.
+
+Instead build:
+
+                    CHATBOT PLATFORM
+                           |
+             ┌─────────────┴─────────────┐
+             |                           |
+        CHAT CORE                   SERVICE LAYER
+             |                           |
+       Session Manager          ┌─────────┼─────────┐
+       Conversation Manager     |         |         |
+       Message Manager       Service 1 Service 2 ... Service 50
+       State Manager
+       Response Builder
+       Rule Engine
+       Workflow Engine
+       UI Contract
+             |
+       Infrastructure
+       Redis / DB / Queue
+
+The Chat Core knows how to run a conversation.
+
+The individual service knows what the conversation should do.
+
+---
+
+3. High-Level Architecture
+
+┌──────────────────────────────────────────────────────┐
+│                    React Frontend                    │
+│                                                      │
+│ Chat Window                                           │
+│ Message Renderer                                      │
+│ Text Input                                            │
+│ Buttons                                               │
+│ Dropdown                                              │
+│ Date Picker                                           │
+│ Number Input                                          │
+│ Cards                                                 │
+│ Tables                                                │
+│ Forms                                                 │
+│ File Upload                                           │
+│ Loading / Error / Retry                               │
+└─────────────────────────┬────────────────────────────┘
+                          │
+                          │ HTTPS
+                          ▼
+┌──────────────────────────────────────────────────────┐
+│                    API Gateway                        │
+│                                                      │
+│ Authentication                                       │
+│ Rate Limiting                                        │
+│ Request Validation                                    │
+│ Routing                                               │
+└─────────────────────────┬────────────────────────────┘
+                          │
+                          ▼
+┌──────────────────────────────────────────────────────┐
+│                  Chat Orchestrator                    │
+│                                                      │
+│ Session Manager                                      │
+│ Conversation Manager                                 │
+│ Service Resolver                                     │
+│ Workflow Engine                                      │
+│ Rule Engine                                          │
+│ Context Manager                                      │
+│ Response Builder                                     │
+└─────────────┬───────────────────────┬────────────────┘
+              │                       │
+              ▼                       ▼
+       ┌─────────────┐        ┌────────────────┐
+       │    Redis    │        │   PostgreSQL   │
+       │             │        │                │
+       │ Active      │        │ Sessions       │
+       │ Sessions    │        │ Messages       │
+       │ Context     │        │ Audit          │
+       │ State       │        │ Service data   │
+       └─────────────┘        └────────────────┘
+              │
+              ▼
+┌──────────────────────────────────────────────────────┐
+│                 SERVICE MODULES                      │
+│                                                      │
+│ Service 01                                            │
+│ Service 02                                            │
+│ Service 03                                            │
+│ ...                                                  │
+│ Service 50                                            │
+│                                                      │
+│ Each owns its own workflow + rules + business logic │
+└─────────────────────────┬────────────────────────────┘
+                          │
+                          ▼
+┌──────────────────────────────────────────────────────┐
+│             External Systems / APIs                  │
+│                                                      │
+│ Customer API                                          │
+│ Policy API                                            │
+│ Payment API                                           │
+│ CRM                                                   │
+│ Document Service                                      │
+│ Notification Service                                 │
+│ etc.                                                 │
+└──────────────────────────────────────────────────────┘
+
+---
+
+4. The Most Important Separation
+
+There should be three levels.
+
+Level 1 — Chat Platform
+
+Generic functionality:
+
+Session
+Message
+Conversation
+Authentication
+Context
+Workflow execution
+State transition
+Response formatting
+Error handling
+Logging
+Metrics
+
+This should not know the details of Service 1 or Service 50.
+
+---
+
+Level 2 — Service
+
+Example:
+
+Policy Status Service
+
+owns:
+
+PolicyStatusWorkflow
+PolicyStatusRules
+PolicyStatusValidator
+PolicyStatusBusinessService
+PolicyStatusRepository
+PolicyStatusExternalClient
+
+Another service:
+
+Claim Service
+
+owns completely different logic.
+
+---
+
+Level 3 — Infrastructure
+
+Common infrastructure:
+
+PostgreSQL
+Redis
+Kafka/RabbitMQ
+External API clients
+Security
+Logging
+Monitoring
+Configuration
+
+---
+
+5. User Conversation Lifecycle
+
+The complete lifecycle should look like:
+
+User opens chatbot
+        ↓
+Frontend creates/requests session
+        ↓
+Backend creates session
+        ↓
+User asks:
+"What can you help me with?"
+        ↓
+POST /chat
+        ↓
+Chat Orchestrator
+        ↓
+Load session
+        ↓
+Load current state
+        ↓
+Determine available services
+        ↓
+Return service options
+        ↓
+Frontend renders buttons/cards
+        ↓
+User selects Service A
+        ↓
+POST /chat
+        ↓
+Service Resolver
+        ↓
+Service A Workflow
+        ↓
+Question 1
+        ↓
+User answers
+        ↓
+Validation
+        ↓
+Store answer in context
+        ↓
+Evaluate rule
+        ↓
+Question 2
+        ↓
+...
+        ↓
+Business API call
+        ↓
+Process response
+        ↓
+Display result
+        ↓
+Ask whether user needs anything else
+        ↓
+END / NEW SERVICE
+
+---
+
+6. Session Concept
+
+Each conversation gets a unique session.
+
+Example:
+
+sessionId:
+9e7d9f2c-4c8f-4d5a-a31a-xxxxx
+
+Session contains:
+
+sessionId
+userId
+currentService
+currentWorkflow
+currentState
+context
+status
+createdAt
+updatedAt
+expiresAt
+
+Example:
+
+{
+  "sessionId": "abc123",
+  "userId": "user789",
+  "currentService": "POLICY_STATUS",
+  "currentWorkflow": "POLICY_STATUS_V1",
+  "currentState": "ASK_POLICY_NUMBER",
+  "status": "ACTIVE",
+  "context": {
+    "policyNumber": "P123456"
+  }
+}
+
+---
+
+7. Store Every Message
+
+Do not store only the latest question.
+
+Store every interaction.
+
+Example:
+
+SESSION
+   |
+   ├── MESSAGE 1
+   ├── MESSAGE 2
+   ├── MESSAGE 3
+   ├── MESSAGE 4
+   └── MESSAGE 5
+
+A message should contain:
+
+messageId
+sessionId
+userId
+role
+messageType
+content
+state
+service
+timestamp
+metadata
+
+Example:
+
+{
+  "messageId": "m123",
+  "sessionId": "abc123",
+  "role": "USER",
+  "messageType": "TEXT",
+  "content": "P123456",
+  "service": "POLICY_STATUS",
+  "state": "ASK_POLICY_NUMBER",
+  "timestamp": "2026-08-31T10:20:30"
+}
+
+Bot response:
+
+{
+  "messageId": "m124",
+  "sessionId": "abc123",
+  "role": "BOT",
+  "messageType": "TEXT",
+  "content": "Policy found. What would you like to know?",
+  "service": "POLICY_STATUS",
+  "state": "ASK_REQUIREMENT"
+}
+
+---
+
+8. Database Design
+
+Use PostgreSQL as the primary persistent database.
+
+Recommended tables:
+
+users
+sessions
+messages
+services
+workflows
+workflow_states
+workflow_transitions
+conversation_context
+service_execution
+audit_logs
+
+---
+
+9. Users Table
+
+users
+--------------------------------
+id
+external_user_id
+name
+email
+status
+created_at
+updated_at
+
+---
+
+10. Sessions Table
+
+sessions
+--------------------------------
+id
+session_id
+user_id
+current_service
+current_workflow
+current_state
+status
+created_at
+updated_at
+expires_at
+version
+
+"version" is useful for optimistic locking/concurrent requests.
+
+---
+
+11. Messages Table
+
+messages
+--------------------------------
+id
+session_id
+user_id
+role
+message_type
+content
+service
+workflow
+state
+metadata
+created_at
+
+Indexes:
+
+session_id
+user_id
+created_at
+service
+
+---
+
+12. Context Table
+
+For flexible service-specific context, use PostgreSQL JSONB.
+
+conversation_context
+--------------------------------
+session_id
+context_data JSONB
+updated_at
+
+Example:
+
+{
+  "policyNumber": "P123456",
+  "customerType": "EXISTING",
+  "requirement": "STATUS"
+}
+
+This is much easier than creating hundreds of columns.
+
+---
+
+13. Service Registry
+
+Create a service registry.
+
+services
+--------------------------------
+id
+service_code
+service_name
+description
+version
+status
+configuration
+created_at
+updated_at
+
+Example:
+
+POLICY_STATUS
+CLAIM_STATUS
+PREMIUM_DETAILS
+PAYMENT
+ADDRESS_CHANGE
+DOCUMENT_REQUEST
+...
+
+This allows services to be enabled/disabled independently.
+
+---
+
+14. Workflow Concept
+
+Each service can have one or more workflows.
+
+Example:
+
+POLICY_STATUS
+    |
+    └── POLICY_STATUS_V1
+
+Workflow:
+
+START
+ ↓
+ASK_POLICY_NUMBER
+ ↓
+VALIDATE_POLICY
+ ↓
+ASK_REQUIREMENT
+ ↓
+FETCH_DATA
+ ↓
+SHOW_RESULT
+ ↓
+CONFIRM
+ ↓
+END
+
+Another service may look completely different:
+
+CLAIM_SERVICE
+ ↓
+ASK_CLAIM_NUMBER
+ ↓
+VERIFY_CUSTOMER
+ ↓
+FETCH_CLAIM
+ ↓
+SHOW_CLAIM
+ ↓
+UPLOAD_DOCUMENT
+ ↓
+SUBMIT
+ ↓
+CONFIRMATION
+ ↓
+END
+
+The Chat Core doesn't care what these states mean.
+
+---
+
+15. State Machine
+
+Every workflow should be a state machine.
+
+State
+    |
+    ├── ID
+    ├── Message
+    ├── Input Type
+    ├── Validation
+    ├── Rules
+    ├── Actions
+    └── Transitions
+
+Example:
+
+{
+  "state": "ASK_POLICY_NUMBER",
+  "message": "Please enter your policy number.",
+  "inputType": "TEXT",
+  "required": true,
+  "validation": "POLICY_NUMBER",
+  "nextState": "VALIDATE_POLICY"
+}
+
+---
+
+16. Conditions
+
+Conditions should be explicit.
+
+Example:
+
+IF customerType == EXISTING
+    → ask policy number
+
+IF customerType == NEW
+    → ask registration details
+
+Another:
+
+IF policy.status == ACTIVE
+    → show policy details
+
+IF policy.status == LAPSED
+    → show renewal options
+
+IF policy.status == MATURED
+    → show maturity information
+
+---
+
+17. Rule Engine
+
+Avoid one huge switch statement.
+
+Use a rule abstraction.
+
+public interface Rule {
+
+    boolean matches(
+        ConversationContext context,
+        String input
+    );
+
+    RuleResult execute(
+        ConversationContext context
+    );
+}
+
+Each service can have its own rules.
+
+Example:
+
+PolicyStatusRule
+PremiumRule
+ClaimRule
+PaymentRule
+
+---
+
+18. Workflow Engine
+
+The generic workflow engine performs:
+
+1. Load current state
+2. Receive user input
+3. Validate input
+4. Update context
+5. Evaluate rules
+6. Execute action
+7. Determine next state
+8. Build response
+9. Persist state
+
+Pseudo-code:
+
+public ChatResponse execute(
+        Session session,
+        String input) {
+
+    State state =
+        workflow.getState(session.getCurrentState());
+
+    ValidationResult validation =
+        state.validate(input, session.getContext());
+
+    if (!validation.isValid()) {
+        return state.invalidResponse();
+    }
+
+    state.updateContext(
+        session.getContext(),
+        input
+    );
+
+    RuleResult result =
+        state.evaluateRules(
+            session.getContext()
+        );
+
+    state.executeActions(result);
+
+    session.setCurrentState(
+        result.getNextState()
+    );
+
+    return responseBuilder.build(result);
+}
+
+---
+
+19. Recommended Backend Folder Structure
+
+For a large Spring Boot project:
+
+src/main/java/com/company/chatbot/
+
+├── ChatbotApplication.java
+│
+├── config/
+│   ├── SecurityConfig.java
+│   ├── RedisConfig.java
+│   ├── DatabaseConfig.java
+│   ├── JacksonConfig.java
+│   └── WebConfig.java
+│
+├── api/
+│   │
+│   ├── controller/
+│   │   ├── ChatController.java
+│   │   ├── SessionController.java
+│   │   └── ServiceController.java
+│   │
+│   ├── request/
+│   │   ├── ChatRequest.java
+│   │   └── SessionRequest.java
+│   │
+│   └── response/
+│       ├── ChatResponse.java
+│       ├── MessageResponse.java
+│       └── ErrorResponse.java
+│
+├── chat/
+│   │
+│   ├── service/
+│   │   ├── ChatOrchestrator.java
+│   │   ├── ConversationService.java
+│   │   ├── SessionService.java
+│   │   ├── ContextService.java
+│   │   └── MessageService.java
+│   │
+│   ├── model/
+│   │   ├── ChatSession.java
+│   │   ├── ChatMessage.java
+│   │   └── ConversationContext.java
+│   │
+│   └── repository/
+│       ├── SessionRepository.java
+│       └── MessageRepository.java
+│
+├── workflow/
+│   │
+│   ├── engine/
+│   │   ├── WorkflowEngine.java
+│   │   ├── StateMachine.java
+│   │   └── TransitionEngine.java
+│   │
+│   ├── model/
+│   │   ├── Workflow.java
+│   │   ├── WorkflowState.java
+│   │   ├── Transition.java
+│   │   └── Action.java
+│   │
+│   └── registry/
+│       └── WorkflowRegistry.java
+│
+├── rules/
+│   │
+│   ├── Rule.java
+│   ├── RuleEngine.java
+│   ├── Condition.java
+│   └── RuleResult.java
+│
+├── services/
+│   │
+│   ├── policy/
+│   │   ├── PolicyWorkflow.java
+│   │   ├── PolicyRule.java
+│   │   ├── PolicyValidator.java
+│   │   ├── PolicyService.java
+│   │   ├── PolicyRepository.java
+│   │   └── PolicyClient.java
+│   │
+│   ├── claim/
+│   │   ├── ClaimWorkflow.java
+│   │   ├── ClaimRule.java
+│   │   ├── ClaimValidator.java
+│   │   ├── ClaimService.java
+│   │   ├── ClaimRepository.java
+│   │   └── ClaimClient.java
+│   │
+│   ├── payment/
+│   │   ├── PaymentWorkflow.java
+│   │   ├── PaymentRule.java
+│   │   ├── PaymentValidator.java
+│   │   ├── PaymentService.java
+│   │   └── PaymentClient.java
+│   │
+│   └── ...
+│
+├── integration/
+│   ├── customer/
+│   ├── policy/
+│   ├── payment/
+│   ├── notification/
+│   └── document/
+│
+├── security/
+│   ├── JwtFilter.java
+│   ├── AuthenticationService.java
+│   └── SecurityUtils.java
+│
+├── exception/
+│   ├── GlobalExceptionHandler.java
+│   ├── BusinessException.java
+│   ├── ValidationException.java
+│   ├── ServiceUnavailableException.java
+│   └── SessionExpiredException.java
+│
+├── infrastructure/
+│   ├── redis/
+│   ├── kafka/
+│   ├── logging/
+│   └── monitoring/
+│
+└── common/
+    ├── enums/
+    ├── constants/
+    ├── utils/
+    └── mapper/
+
+---
+
+20. Even Better Structure for 50 Services
+
+When you reach 50 services, consider making each service a self-contained module.
+
+services/
+
+├── policy-status/
+├── premium/
+├── claims/
+├── payment/
+├── address-change/
+├── nominee-change/
+├── document-request/
+├── policy-details/
+├── renewal/
+├── surrender/
+└── ...
+
+Each service:
+
+policy-status/
+
+├── PolicyStatusModule.java
+│
+├── workflow/
+│   ├── PolicyStatusWorkflow.java
+│   └── states/
+│
+├── rules/
+│   ├── PolicyActiveRule.java
+│   ├── PolicyLapsedRule.java
+│   └── PolicyMaturedRule.java
+│
+├── service/
+│   └── PolicyStatusService.java
+│
+├── client/
+│   └── PolicyClient.java
+│
+├── validator/
+│   └── PolicyValidator.java
+│
+├── model/
+│   └── PolicyData.java
+│
+└── mapper/
+    └── PolicyMapper.java
+
+This makes the service almost independently maintainable.
+
+---
+
+21. Modular Monolith First
+
+Do NOT immediately create 50 microservices.
+
+Start with:
+
+One Spring Boot application
+        |
+        ├── Chat Core
+        ├── Service 1
+        ├── Service 2
+        ├── Service 3
+        └── Service 50
+
+This is called a modular monolith.
+
+It gives you:
+
+- simpler development
+- simpler deployment
+- easier debugging
+- less infrastructure
+- lower cost
+- clean separation
+
+Later, if Service 25 becomes very large:
+
+Chat Platform
+       |
+       ├── Service 1 module
+       ├── Service 2 module
+       └── Service 25 → separate microservice
+
+You can extract it.
+
+---
+
+22. Chat API Design
+
+Recommended endpoints:
+
+POST   /api/v1/chat/session
+POST   /api/v1/chat/message
+GET    /api/v1/chat/session/{sessionId}
+GET    /api/v1/chat/session/{sessionId}/messages
+POST   /api/v1/chat/session/{sessionId}/restart
+POST   /api/v1/chat/session/{sessionId}/end
+
+The main endpoint:
+
+POST /api/v1/chat/message
+
+Request:
+
+{
+  "sessionId": "abc123",
+  "message": "Policy status"
+}
+
+---
+
+23. Response Contract
+
+The frontend should receive a generic UI contract.
+
+{
+  "sessionId": "abc123",
+
+  "message": {
+    "id": "m123",
+    "role": "BOT",
+    "text": "Please enter your policy number."
+  },
+
+  "workflow": {
+    "service": "POLICY_STATUS",
+    "state": "ASK_POLICY_NUMBER"
+  },
+
+  "ui": {
+    "component": "TEXT_INPUT",
+    "required": true
+  },
+
+  "options": [],
+
+  "actions": [
+    {
+      "type": "BACK",
+      "label": "Back"
+    }
+  ],
+
+  "status": "ACTIVE"
+}
+
+---
+
+24. Dynamic Frontend UI
+
+This is extremely important for your requirement.
+
+Backend should not send React code.
+
+Instead send a UI contract.
+
+For example:
+
+{
+  "ui": {
+    "component": "OPTION_LIST"
+  }
+}
+
+Frontend:
+
+OPTION_LIST
+      ↓
+OptionButton component
+
+Another:
+
+{
+  "ui": {
+    "component": "DATE_PICKER"
+  }
+}
+
+Frontend:
+
+DATE_PICKER
+      ↓
+DatePicker component
+
+Another:
+
+{
+  "ui": {
+    "component": "TABLE"
+  }
+}
+
+Frontend:
+
+TABLE
+      ↓
+Table component
+
+---
+
+25. Frontend Component Architecture
+
+src/
+
+├── app/
+│
+├── components/
+│   ├── chat/
+│   │   ├── ChatWindow.tsx
+│   │   ├── MessageList.tsx
+│   │   ├── MessageBubble.tsx
+│   │   └── ChatInput.tsx
+│   │
+│   └── dynamic/
+│       ├── DynamicRenderer.tsx
+│       ├── TextInput.tsx
+│       ├── OptionList.tsx
+│       ├── Dropdown.tsx
+│       ├── DatePicker.tsx
+│       ├── FileUpload.tsx
+│       ├── Card.tsx
+│       ├── Table.tsx
+│       ├── Confirmation.tsx
+│       └── Form.tsx
+│
+├── services/
+│   └── chatApi.ts
+│
+├── hooks/
+│   └── useChat.ts
+│
+├── store/
+│   └── chatStore.ts
+│
+├── types/
+│   └── chat.ts
+│
+└── utils/
+    └── session.ts
+
+---
+
+26. Dynamic Renderer
+
+React can have:
+
+function DynamicRenderer({ ui }) {
+
+    switch (ui.component) {
+
+        case "TEXT_INPUT":
+            return <TextInput />;
+
+        case "OPTION_LIST":
+            return <OptionList />;
+
+        case "DATE_PICKER":
+            return <DatePicker />;
+
+        case "FILE_UPLOAD":
+            return <FileUpload />;
+
+        case "TABLE":
+            return <Table />;
+
+        case "CARD":
+            return <Card />;
+
+        default:
+            return <TextInput />;
+    }
+}
+
+This makes your frontend generic.
+
+---
+
+27. Frontend Should Not Own Workflow Logic
+
+Bad:
+
+if (service === "CLAIM") {
+   if (step === 2) {
+      ...
+   }
+}
+
+Don't do this.
+
+Instead:
+
+Backend
+   ↓
+UI Contract
+   ↓
+Frontend Renderer
+
+Frontend should mainly determine:
+
+«"What UI component should I render?"»
+
+Backend determines:
+
+«"What should happen next?"»
+
+---
+
+28. Backend Service Resolution
+
+When the user selects:
+
+"Claim Status"
+
+Frontend sends:
+
+{
+  "sessionId": "abc123",
+  "message": "CLAIM_STATUS"
+}
+
+Backend:
+
+ServiceResolver
+       ↓
+CLAIM_STATUS
+       ↓
+ClaimStatusWorkflow
+
+No claim-specific code should be placed in ChatController.
+
+---
+
+29. Service Interface
+
+Create a standard contract:
+
+public interface ChatServiceModule {
+
+    String getServiceCode();
+
+    ChatResponse start(
+        ChatSession session
+    );
+
+    ChatResponse process(
+        ChatSession session,
+        String input
+    );
+}
+
+Then:
+
+@Component
+public class PolicyStatusModule
+        implements ChatServiceModule {
+}
+
+and:
+
+@Component
+public class ClaimStatusModule
+        implements ChatServiceModule {
+}
+
+---
+
+30. Service Registry
+
+@Component
+public class ServiceRegistry {
+
+    private final Map<String, ChatServiceModule> modules;
+
+    public ServiceRegistry(
+        List<ChatServiceModule> services) {
+
+        this.modules = services.stream()
+            .collect(Collectors.toMap(
+                ChatServiceModule::getServiceCode,
+                Function.identity()
+            ));
+    }
+
+    public ChatServiceModule get(
+        String serviceCode) {
+
+        return modules.get(serviceCode);
+    }
+}
+
+Now adding a new service becomes:
+
+Create new module
+      ↓
+Implement interface
+      ↓
+Spring discovers it
+      ↓
+Registry automatically contains it
+
+---
+
+31. Generic Chat Orchestrator
+
+@Service
+public class ChatOrchestrator {
+
+    private final SessionService sessionService;
+    private final ServiceRegistry serviceRegistry;
+    private final MessageService messageService;
+
+    public ChatResponse process(
+            ChatRequest request) {
+
+        ChatSession session =
+            sessionService.getSession(
+                request.getSessionId()
+            );
+
+        messageService.saveUserMessage(
+            session,
+            request.getMessage()
+        );
+
+        ChatServiceModule module =
+            serviceRegistry.get(
+                session.getCurrentService()
+            );
+
+        ChatResponse response =
+            module.process(
+                session,
+                request.getMessage()
+            );
+
+        messageService.saveBotMessage(
+            session,
+            response
+        );
+
+        sessionService.save(session);
+
+        return response;
+    }
+}
+
+This is the core of your platform.
+
+---
+
+32. Service Selection
+
+Initially:
+
+START
+ ↓
+MAIN_MENU
+
+Backend returns:
+
+{
+  "ui": {
+    "component": "OPTION_LIST"
+  },
+  "options": [
+    {
+      "id": "POLICY_STATUS",
+      "label": "Policy Status"
+    },
+    {
+      "id": "CLAIM_STATUS",
+      "label": "Claim Status"
+    },
+    {
+      "id": "PREMIUM_DETAILS",
+      "label": "Premium Details"
+    }
+  ]
+}
+
+When user selects one:
+
+MAIN_MENU
+ ↓
+ServiceResolver
+ ↓
+PolicyStatusModule
+
+---
+
+33. Handling Service Switching
+
+User might say:
+
+"I actually want to check my claim."
+
+while currently inside:
+
+POLICY_STATUS
+
+You need a global service-switch mechanism.
+
+Flow:
+
+Current workflow
+       ↓
+Global command detector
+       ↓
+Detect service change
+       ↓
+Ask confirmation
+       ↓
+Save current workflow
+       ↓
+Switch service
+
+Example:
+
+You are currently checking policy status.
+Would you like to switch to Claim Status?
+
+[Yes]
+[No]
+
+---
+
+34. Multiple Workflows Per Service
+
+A service may itself have different workflows.
+
+Example:
+
+CLAIM_SERVICE
+
+├── CLAIM_STATUS
+├── NEW_CLAIM
+├── CLAIM_DOCUMENT
+└── CLAIM_WITHDRAWAL
+
+Therefore:
+
+Service
+   ↓
+Workflow
+   ↓
+State
+
+not simply:
+
+Service
+   ↓
+State
+
+---
+
+35. Context Management
+
+Context should be separated into:
+
+Global context
+
+userId
+language
+authentication
+session
+channel
+
+Service context
+
+policyNumber
+claimNumber
+paymentId
+documentType
+
+Example:
+
+{
+  "global": {
+    "language": "en",
+    "userId": "123"
+  },
+
+  "service": {
+    "policyNumber": "P123456",
+    "requirement": "STATUS"
+  }
+}
+
+When changing services:
+
+Global context remains
+Service context changes
+
+---
+
+36. Context Lifecycle
+
+Example:
+
+MAIN_MENU
+
+context:
+{}
+
+        ↓
+
+POLICY_STATUS
+
+context:
+{
+   "policyNumber": "P123456"
+}
+
+        ↓
+
+switch to CLAIM
+
+context:
+{
+   "claimNumber": "C12345"
+}
+
+Don't unnecessarily mix unrelated service data.
+
+---
+
+37. Error Handling Architecture
+
+Errors should be classified.
+
+USER_VALIDATION_ERROR
+BUSINESS_ERROR
+NOT_FOUND
+EXTERNAL_SERVICE_ERROR
+TIMEOUT
+AUTHENTICATION_ERROR
+AUTHORIZATION_ERROR
+SESSION_EXPIRED
+SYSTEM_ERROR
+
+Example:
+
+{
+  "error": {
+    "code": "POLICY_NOT_FOUND",
+    "message": "We couldn't find that policy."
+  }
+}
+
+Never expose:
+
+NullPointerException
+SQL exception
+stack trace
+internal API response
+
+---
+
+38. Retry Logic
+
+Every state can define:
+
+retryLimit
+
+Example:
+
+Policy Number
+Attempt 1 → invalid → retry
+Attempt 2 → invalid → retry
+Attempt 3 → invalid → offer agent
+
+For external API:
+
+API timeout
+   ↓
+retry 1
+   ↓
+retry 2
+   ↓
+failure
+   ↓
+friendly response
+
+Don't retry indefinitely.
+
+---
+
+39. Loop Protection
+
+Every workflow needs protection against:
+
+A → B → A → B → A → B
+
+You can detect:
+
+same state repeated > N times
+
+or:
+
+same input + same state > N times
+
+Then:
+
+fallback
+
+or:
+
+human agent
+
+---
+
+40. Human Escalation
+
+Build this from the beginning.
+
+Possible states:
+
+AGENT_REQUESTED
+AGENT_PENDING
+AGENT_CONNECTED
+AGENT_COMPLETED
+
+User:
+
+"I want to talk to an agent."
+
+Backend:
+
+Global command
+     ↓
+Agent escalation
+     ↓
+Create support ticket
+     ↓
+Return queue status
+
+---
+
+41. Session Status
+
+Use:
+
+ACTIVE
+COMPLETED
+ABANDONED
+EXPIRED
+ESCALATED
+ERROR
+
+This helps analytics.
+
+---
+
+42. Session Expiration
+
+Use Redis TTL for active sessions.
+
+Example:
+
+Session created
+TTL = 30 minutes
+
+Every interaction:
+
+refresh TTL
+
+When expired:
+
+session.status = EXPIRED
+
+The persistent DB still retains the historical conversation.
+
+---
+
+43. Redis Architecture
+
+Redis can contain:
+
+chat:session:{sessionId}
+
+Example:
+
+{
+  "currentService": "POLICY_STATUS",
+  "currentWorkflow": "POLICY_STATUS_V1",
+  "currentState": "ASK_POLICY_NUMBER",
+  "context": {
+    "policyNumber": "P123456"
+  }
+}
+
+Use Redis for fast active-session state.
+
+PostgreSQL remains the source of persistent history.
+
+---
+
+44. PostgreSQL vs Redis
+
+Use:
+
+Redis
+→ active conversation state
+→ temporary context
+→ session TTL
+→ locks
+
+Use:
+
+PostgreSQL
+→ users
+→ sessions
+→ messages
+→ audit
+→ permanent records
+→ analytics data
+
+---
+
+45. Scaling
+
+Suppose:
+
+10 users
+
+One Spring Boot instance is enough.
+
+Later:
+
+10,000 users
+
+Architecture:
+
+                   Load Balancer
+                         |
+             ┌───────────┼───────────┐
+             ▼           ▼           ▼
+          App 1        App 2       App 3
+             |           |           |
+             └───────────┼───────────┘
+                         |
+                       Redis
+                         |
+                    PostgreSQL
+
+Because session state isn't stored only in application memory, any request can reach any backend instance.
+
+This is called a stateless application layer.
+
+---
+
+46. Do Not Use In-Memory Sessions in Production
+
+Avoid:
+
+Map<String, ChatSession> sessions
+
+because:
+
+Request 1 → Server A
+Request 2 → Server B
+
+Server B won't know Server A's state.
+
+Use Redis/database instead.
+
+---
+
+47. Concurrency
+
+Two messages from the same user may arrive simultaneously.
+
+Example:
+
+Request A → Premium
+Request B → Claim
+
+Both may read the same state.
+
+Use:
+
+Redis distributed lock
+
+or:
+
+optimistic locking
+
+using:
+
+session.version
+
+to prevent state corruption.
+
+---
+
+48. Asynchronous Processing
+
+Not everything needs synchronous processing.
+
+For expensive operations:
+
+User request
+   ↓
+Chat API
+   ↓
+Queue
+   ↓
+Worker
+   ↓
+External API
+   ↓
+Result
+
+Use:
+
+Kafka
+
+or:
+
+RabbitMQ
+
+for suitable workloads.
+
+Don't introduce Kafka on day one unless you actually need it.
+
+---
+
+49. External API Integration
+
+Don't call external APIs directly from workflow classes.
+
+Bad:
+
+Workflow
+   ↓
+HTTP call
+   ↓
+DB
+
+Instead:
+
+Workflow
+   ↓
+Business Service
+   ↓
+External Client
+   ↓
+External API
+
+Example:
+
+PolicyStatusWorkflow
+       ↓
+PolicyService
+       ↓
+PolicyClient
+       ↓
+Policy API
+
+This makes testing easier.
+
+---
+
+50. Timeout and Circuit Breaker
+
+External systems can fail.
+
+Use:
+
+Timeout
+Retry
+Circuit Breaker
+Fallback
+
+Example:
+
+Policy API
+   ↓
+timeout
+   ↓
+retry
+   ↓
+timeout
+   ↓
+circuit breaker
+   ↓
+friendly chatbot response
+
+---
+
+51. API Idempotency
+
+Important for operations such as:
+
+payment
+claim submission
+document submission
+address update
+
+If user double-clicks:
+
+Submit
+Submit
+
+you don't want two operations.
+
+Use:
+
+idempotencyKey
+
+for important commands.
+
+---
+
+52. Security
+
+Use:
+
+JWT/OAuth2
+HTTPS
+RBAC
+Rate limiting
+Input validation
+Session authorization
+
+A user should never be able to access another user's:
+
+sessionId
+messages
+policy details
+claim details
+
+Always validate ownership:
+
+session.userId == authenticatedUser.id
+
+---
+
+53. Sensitive Data
+
+Avoid storing sensitive information unnecessarily.
+
+For messages:
+
+PII masking
+
+Example:
+
+Original:
+My Aadhaar number is XXXXX
+
+Stored:
+My Aadhaar number is [MASKED]
+
+Also consider encryption for sensitive database fields.
+
+---
+
+54. Logging
+
+Every request should have:
+
+correlationId
+sessionId
+userId
+service
+workflow
+state
+rule
+duration
+status
+errorCode
+
+Example:
+
+CORR=123
+SESSION=abc
+SERVICE=CLAIM
+STATE=VERIFY_CUSTOMER
+RULE=CustomerVerificationRule
+RESULT=SUCCESS
+TIME=143ms
+
+Never log passwords, OTPs, tokens or sensitive personal data.
+
+---
+
+55. Observability
+
+Use:
+
+Spring Boot Actuator
+Micrometer
+Prometheus
+Grafana
+OpenTelemetry
+
+Monitor:
+
+requests/sec
+latency
+error rate
+external API failures
+active sessions
+completed conversations
+fallback rate
+workflow failure rate
+
+---
+
+56. Analytics
+
+Your chatbot should eventually answer:
+
+Which service is used most?
+Which service has the highest failure rate?
+Where do users abandon?
+Which question causes most retries?
+Which workflows take longest?
+How many conversations are completed?
+How many are escalated to agents?
+
+Example:
+
+Service              Completion
+--------------------------------
+Policy Status          92%
+Premium                88%
+Claim Status           67%
+Document Request       61%
+
+Now you know where to improve.
+
+---
+
+57. Workflow Versioning
+
+This is very important.
+
+Never modify a live workflow blindly.
+
+Use:
+
+POLICY_STATUS_V1
+POLICY_STATUS_V2
+
+Existing sessions:
+
+V1
+
+New sessions:
+
+V2
+
+Once V1 sessions finish, retire V1.
+
+This prevents users from getting a broken workflow halfway through a conversation.
+
+---
+
+58. Configuration-Driven Workflows
+
+Eventually, don't hard-code every workflow.
+
+You can store workflow configuration.
+
+Example:
+
+{
+  "service": "POLICY_STATUS",
+  "version": "1.0",
+
+  "states": [
+    {
+      "id": "START",
+      "type": "OPTION",
+      "next": "ASK_POLICY_NUMBER"
+    },
+
+    {
+      "id": "ASK_POLICY_NUMBER",
+      "type": "TEXT",
+      "validation": "POLICY_NUMBER",
+      "next": "VALIDATE_POLICY"
+    }
+  ]
+}
+
+Then:
+
+Workflow Engine
+       ↓
+Workflow Configuration
+       ↓
+Execute
+
+This can eventually allow non-developers to configure simple workflows.
+
+---
+
+59. But Don't Make Everything Configuration-Driven
+
+There is an important balance.
+
+Simple:
+
+Question
+Option
+Validation
+Next state
+
+can be configuration.
+
+Complex:
+
+Claim calculation
+Payment logic
+External API orchestration
+Security checks
+Complex business rules
+
+should remain code.
+
+Recommended:
+
+Workflow structure → configuration
+
+Business logic → code
+
+---
+
+60. Example Service Module
+
+Imagine Service 1:
+
+POLICY STATUS
+
+Its module:
+
+policy-status/
+
+workflow/
+    PolicyStatusWorkflow
+
+states/
+    StartState
+    AskPolicyNumberState
+    ValidatePolicyState
+    ShowStatusState
+
+rules/
+    PolicyActiveRule
+    PolicyLapsedRule
+    PolicyMaturedRule
+
+service/
+    PolicyStatusService
+
+client/
+    PolicyApiClient
+
+validator/
+    PolicyValidator
+
+Service 2:
+
+CLAIM STATUS
+
+has:
+
+claim/
+
+workflow/
+rules/
+service/
+client/
+validator/
+
+They don't need to share business logic.
+
+They only share the common platform contracts.
+
+---
+
+61. Testing Strategy
+
+Testing should exist at multiple levels.
+
+Unit tests
+
+Test:
+
+validators
+rules
+state transitions
+business services
+
+Example:
+
+Policy Active
+→ show active response
+
+Policy Lapsed
+→ show renewal response
+
+---
+
+62. Workflow Tests
+
+Test complete conversations.
+
+Example:
+
+START
+USER: Policy Status
+BOT: Enter policy number
+
+USER: P123456
+BOT: Policy found
+
+USER: Status
+BOT: Policy is active
+
+This is called a conversation/workflow test.
+
+---
+
+63. Negative Tests
+
+Test:
+
+invalid policy number
+empty input
+wrong option
+unknown option
+expired session
+API timeout
+API 500
+duplicate request
+back
+restart
+service switch
+maximum retry
+
+These are extremely important for a rule-based chatbot.
+
+---
+
+64. Frontend Testing
+
+Test:
+
+Text input
+Buttons
+Dropdown
+Date picker
+File upload
+Cards
+Tables
+Error messages
+Loading state
+Network failure
+Session recovery
+
+---
+
+65. Deployment Architecture
+
+Start simple:
+
+                    Internet
+                       |
+                    Nginx
+                       |
+                  Spring Boot
+                    /     \
+                 Redis  PostgreSQL
+
+Later:
+
+                    Load Balancer
+                         |
+              ┌──────────┼──────────┐
+              |          |          |
+             App1       App2       App3
+              |          |          |
+              └──────────┼──────────┘
+                         |
+                       Redis
+                         |
+                    PostgreSQL
+
+---
+
+66. Docker
+
+Containerize:
+
+frontend
+backend
+redis
+postgres
+
+Development:
+
+docker-compose
+
+Production:
+
+Kubernetes
+
+only when scale actually requires it.
+
+---
+
+67. CI/CD
+
+Pipeline:
+
+Developer
+   ↓
+Git
+   ↓
+Pull Request
+   ↓
+Unit Tests
+   ↓
+Integration Tests
+   ↓
+Build
+   ↓
+Docker Image
+   ↓
+Security Scan
+   ↓
+Deploy
+   ↓
+Health Check
+
+Use:
+
+GitHub Actions
+Jenkins
+GitLab CI
+
+depending on your environment.
+
+---
+
+68. Recommended Development Phases
+
+Phase 1 — Foundation
+
+Build:
+
+React frontend
+Spring Boot backend
+PostgreSQL
+Redis
+JWT authentication
+Session creation
+
+Deliver:
+
+User can start a chat
+Session is created
+
+---
+
+69. Phase 2 — Message System
+
+Implement:
+
+POST /chat/message
+
+Store:
+
+user message
+bot response
+timestamp
+session
+state
+
+Deliver:
+
+Complete conversation history
+
+---
+
+70. Phase 3 — Generic Chat Engine
+
+Build:
+
+ChatOrchestrator
+SessionManager
+ContextManager
+MessageManager
+ResponseBuilder
+
+At this point the platform should work without any service-specific code.
+
+---
+
+71. Phase 4 — Workflow Engine
+
+Build:
+
+State
+Transition
+Workflow
+Rule
+Condition
+Action
+
+Example:
+
+START
+ ↓
+ASK_NAME
+ ↓
+ASK_AGE
+ ↓
+CONFIRM
+ ↓
+END
+
+Use this as a test workflow.
+
+---
+
+72. Phase 5 — Dynamic UI
+
+Implement:
+
+TEXT
+OPTION
+DROPDOWN
+DATE
+NUMBER
+FILE
+CARD
+TABLE
+CONFIRMATION
+
+Backend sends UI metadata.
+
+Frontend renders generic components.
+
+---
+
+73. Phase 6 — First Real Service
+
+Don't implement all 50 immediately.
+
+Implement:
+
+Service 1
+
+completely.
+
+Test:
+
+happy path
+error path
+retry
+back
+restart
+timeout
+session expiry
+
+---
+
+74. Phase 7 — Second and Third Services
+
+Implement services with completely different workflows.
+
+This validates your architecture.
+
+For example:
+
+Service 1:
+simple questions
+
+Service 2:
+complex API integration
+
+Service 3:
+file upload + validation
+
+If all three work without changing Chat Core, your architecture is good.
+
+---
+
+75. Phase 8 — Service Registry
+
+Add:
+
+ServiceRegistry
+WorkflowRegistry
+
+New services automatically register.
+
+---
+
+76. Phase 9 — Production Hardening
+
+Implement:
+
+Redis
+distributed locking
+rate limiting
+security
+logging
+metrics
+tracing
+timeouts
+circuit breakers
+idempotency
+audit logs
+
+---
+
+77. Phase 10 — 50 Services
+
+Only after the platform is stable:
+
+Service 01
+Service 02
+...
+Service 50
+
+Each service follows the same contract.
+
+---
+
+78. Recommended API Flow
+
+The frontend should normally call:
+
+POST /api/v1/chat/message
+
+for conversational interactions.
+
+Example:
+
+User
+ ↓
+React
+ ↓
+POST /chat/message
+ ↓
+Chat Orchestrator
+ ↓
+Session
+ ↓
+Current Service
+ ↓
+Current Workflow
+ ↓
+Current State
+ ↓
+Rule
+ ↓
+Business Logic
+ ↓
+Context update
+ ↓
+Next State
+ ↓
+Response
+ ↓
+React
+
+You may have additional endpoints for:
+
+session creation
+file uploads
+authentication
+history
+agent handoff
+
+But you don't need 50 chat endpoints.
+
+---
+
+79. Important: The Chat Endpoint Does NOT Mean One Giant Backend Method
+
+This:
+
+POST /chat
+
+doesn't mean:
+
+if(service == 1) ...
+if(service == 2) ...
+if(service == 3) ...
+...
+if(service == 50) ...
+
+Instead:
+
+POST /chat
+    ↓
+ChatOrchestrator
+    ↓
+ServiceRegistry
+    ↓
+Service Module
+    ↓
+Workflow
+    ↓
+Rule
+    ↓
+Business Service
+
+This is the key architectural difference.
+
+---
+
+80. Should Frontend Send Context?
+
+Recommended:
+
+Frontend:
+sessionId + user input
+
+Backend:
+session + context + state
+
+Don't trust frontend context.
+
+Frontend may keep UI history for rendering.
+
+Backend owns:
+
+authoritative state
+authoritative context
+authoritative workflow
+
+---
+
+81. LLM Integration Later
+
+If you get access to an LLM, DON'T replace the entire architecture.
+
+Add an AI layer.
+
+Current:
+
+User
+ ↓
+Rule Engine
+ ↓
+Workflow
+
+Future:
+
+User
+ ↓
+Conversation Orchestrator
+ ↓
+┌─────────────────────────────┐
+│ Intent / Entity Resolver    │
+│          ↓                  │
+│ Rule Engine OR LLM          │
+└─────────────────────────────┘
+ ↓
+Workflow
+ ↓
+Business Logic
+
+---
+
+82. What LLM Should Do
+
+LLM is particularly useful for:
+
+Understanding natural language
+Intent detection
+Extracting entities
+Handling synonyms
+Understanding conversational variations
+FAQ responses
+Summarization
+Language translation
+Natural response generation
+
+Example:
+
+User:
+
+"Hey, can you tell me whether my policy is still active?"
+
+LLM can identify:
+
+{
+  "intent": "POLICY_STATUS",
+  "confidence": 0.97
+}
+
+Then your deterministic backend takes over.
+
+---
+
+83. Do NOT Let LLM Control Critical Business Logic
+
+Avoid:
+
+LLM
+ ↓
+direct database modification
+
+Especially for:
+
+payments
+claims
+policy updates
+financial transactions
+customer data changes
+
+Instead:
+
+LLM
+ ↓
+intent
+ ↓
+backend validation
+ ↓
+workflow
+ ↓
+business service
+ ↓
+database
+
+The LLM can suggest what the user means.
+
+The backend decides what is actually allowed.
+
+---
+
+84. LLM as Intent Resolver
+
+Without AI:
+
+"check policy"
+"policy status"
+"tell me my policy status"
+"whether policy active"
+
+You need keyword rules.
+
+With LLM:
+
+User message
+     ↓
+LLM
+     ↓
+POLICY_STATUS
+
+This dramatically simplifies natural-language matching.
+
+---
+
+85. LLM as Entity Extractor
+
+User:
+
+"My policy number is P123456 and I want to know whether it's active."
+
+LLM can extract:
+
+{
+  "intent": "POLICY_STATUS",
+  "entities": {
+    "policyNumber": "P123456"
+  }
+}
+
+Then backend:
+
+validate policy number
+       ↓
+check authorization
+       ↓
+call Policy API
+
+---
+
+86. LLM + Rule Engine Hybrid
+
+This is the architecture I would recommend if you get LLM access.
+
+                    USER
+                      |
+                      ▼
+               Conversation API
+                      |
+                      ▼
+              Intent Resolver
+                /          \
+               /            \
+            Rule            LLM
+             |               |
+             └──────┬────────┘
+                    ▼
+              Service Resolver
+                    |
+                    ▼
+              Workflow Engine
+                    |
+                    ▼
+              Rule / Validation
+                    |
+                    ▼
+             Business Services
+                    |
+                    ▼
+              External APIs
+
+LLM becomes a language understanding layer, not the source of truth.
+
+---
+
+87. Where LLM Adds the Most Value
+
+Your zero-AI system might struggle with:
+
+"Can you check if my policy is active?"
+
+"What's happening with my policy?"
+
+"I want to know whether it's still valid."
+
+"Is my insurance currently running?"
+
+LLM maps all to:
+
+POLICY_STATUS
+
+This removes huge amounts of keyword logic.
+
+---
+
+88. LLM Confidence
+
+Never blindly trust the LLM.
+
+Use:
+
+confidence
+
+Example:
+
+confidence >= 0.90
+→ proceed
+
+0.60 - 0.90
+→ ask clarification
+
+< 0.60
+→ fallback/menu
+
+Example:
+
+Did you mean:
+
+[Policy Status]
+[Claim Status]
+[Premium Details]
+
+---
+
+89. LLM Should Have Structured Output
+
+Don't ask the LLM:
+
+"What should I do?"
+
+and directly execute its answer.
+
+Ask for structured output:
+
+{
+  "intent": "POLICY_STATUS",
+  "entities": {
+    "policyNumber": "P123456"
+  },
+  "confidence": 0.96
+}
+
+Then backend validates it.
+
+---
+
+90. LLM Guardrails
+
+Implement:
+
+allowed intents
+allowed services
+allowed entities
+JSON schema validation
+confidence threshold
+authorization
+business validation
+
+The backend must remain authoritative.
+
+---
+
+91. RAG Later
+
+If you need FAQ/document-based answers, add:
+
+LLM
+ +
+Embeddings
+ +
+Vector DB
+
+Architecture:
+
+User
+ ↓
+LLM
+ ↓
+Intent
+ ↓
+Service
+ ↓
+RAG if informational question
+ ↓
+Answer
+
+Use RAG for:
+
+policy terms
+FAQs
+product information
+process explanations
+documents
+knowledge base
+
+Do not use RAG as a replacement for transactional business logic.
+
+---
+
+92. Recommended Future AI Architecture
+
+Eventually:
+
+                     USER
+                       |
+                       ▼
+                CHAT ORCHESTRATOR
+                       |
+            ┌──────────┼──────────┐
+            │          │          │
+            ▼          ▼          ▼
+        LLM Intent   Rules      Context
+            │          │          │
+            └──────────┼──────────┘
+                       ▼
+                SERVICE RESOLVER
+                       |
+                       ▼
+                 WORKFLOW ENGINE
+                       |
+          ┌────────────┼────────────┐
+          ▼            ▼            ▼
+      Validation    Business       RAG
+                     Logic
+          │            │             │
+          └────────────┼─────────────┘
+                       ▼
+                   RESPONSE
+
+---
+
+93. Recommended Technology Stack
+
+For your use case:
+
+Frontend
+
+React
+TypeScript
+Vite
+Tailwind CSS
+Redux Toolkit / Zustand
+React Hook Form
+
+Backend
+
+Java 21
+Spring Boot 3.x
+Spring Security
+Spring Data JPA
+Hibernate
+Bean Validation
+WebClient
+Resilience4j
+
+Database
+
+PostgreSQL
+
+Cache / Session
+
+Redis
+
+Messaging — later if needed
+
+Kafka
+
+or:
+
+RabbitMQ
+
+Monitoring
+
+Prometheus
+Grafana
+OpenTelemetry
+
+Deployment
+
+Docker
+Nginx
+Cloud VM initially
+Kubernetes later
+
+AI — future
+
+LLM API
+Structured output
+Embeddings
+Vector database
+RAG
+
+---
+
+94. Recommended Initial Infrastructure
+
+For development:
+
+Laptop
+ |
+ ├── React
+ ├── Spring Boot
+ ├── PostgreSQL
+ └── Redis
+
+Docker Compose can run:
+
+frontend
+backend
+postgres
+redis
+
+You don't need Kubernetes initially.
+
+---
+
+95. Production Scaling Path
+
+Stage 1
+
+1 backend
+1 PostgreSQL
+1 Redis
+
+Stage 2
+
+Load Balancer
+   |
+2-3 backend instances
+   |
+Redis
+PostgreSQL
+
+Stage 3
+
+Load Balancer
+   |
+Auto-scaled backend
+   |
+Redis Cluster
+   |
+PostgreSQL HA
+
+Stage 4
+
+Only if necessary:
+
+Kafka
+Microservices
+Kubernetes
+Multiple databases
+Service-specific scaling
+
+---
+
+96. Biggest Improvement Ideas
+
+Improvement 1 — Workflow versioning
+
+Always support:
+
+Service + Workflow + Version
+
+---
+
+Improvement 2 — Generic UI contract
+
+Backend sends:
+
+component
+properties
+options
+validation
+actions
+
+Frontend renders it.
+
+---
+
+Improvement 3 — Service plugin architecture
+
+Every service implements:
+
+ChatServiceModule
+
+New services can be added independently.
+
+---
+
+Improvement 4 — Configuration-driven simple workflows
+
+Store simple state transitions in DB/JSON.
+
+---
+
+Improvement 5 — Code-driven complex business logic
+
+Keep complicated business rules in Java.
+
+---
+
+Improvement 6 — Session recovery
+
+If the browser closes:
+
+reopen chatbot
+ ↓
+sessionId
+ ↓
+load previous session
+ ↓
+continue conversation
+
+---
+
+Improvement 7 — Resume conversation
+
+Show:
+
+"Would you like to continue where you left off?"
+
+---
+
+Improvement 8 — Back navigation
+
+Maintain state history.
+
+---
+
+Improvement 9 — Restart
+
+Allow:
+
+START AGAIN
+
+at any point.
+
+---
+
+Improvement 10 — Human escalation
+
+Build agent handoff from the beginning.
+
+---
+
+Improvement 11 — Analytics
+
+Track workflow drop-offs and failures.
+
+---
+
+Improvement 12 — A/B workflow versions
+
+Eventually:
+
+V1 → 50%
+V2 → 50%
+
+Compare completion rates.
+
+---
+
+Improvement 13 — Feature flags
+
+Enable:
+
+SERVICE_X = ON
+SERVICE_Y = OFF
+
+without redeploying.
+
+---
+
+Improvement 14 — Service health
+
+If external API is unavailable:
+
+Service temporarily unavailable
+
+instead of breaking the chatbot.
+
+---
+
+Improvement 15 — Idempotency
+
+Important for transactional operations.
+
+---
+
+Improvement 16 — Audit trail
+
+Keep:
+
+who
+did what
+when
+through which service
+at which state
+
+---
+
+97. Final Recommended Architecture
+
+Your final architecture should look like this:
+
+                         ┌───────────────┐
+                         │    USER       │
+                         └───────┬───────┘
+                                 │
+                                 ▼
+                       ┌──────────────────┐
+                       │ React Frontend   │
+                       │                  │
+                       │ Generic Chat UI  │
+                       │ Dynamic Renderer │
+                       └────────┬─────────┘
+                                │
+                                ▼
+                       ┌──────────────────┐
+                       │ API Gateway      │
+                       └────────┬─────────┘
+                                │
+                                ▼
+                ┌──────────────────────────────┐
+                │      CHAT ORCHESTRATOR       │
+                │                              │
+                │ Session Manager              │
+                │ Context Manager              │
+                │ Message Manager              │
+                │ Service Resolver             │
+                │ Workflow Engine              │
+                │ Rule Engine                  │
+                │ Response Builder             │
+                └──────────────┬───────────────┘
+                               │
+                ┌──────────────┼───────────────┐
+                │              │               │
+                ▼              ▼               ▼
+             Redis        PostgreSQL        Service Registry
+                │                              │
+                │                    ┌─────────┼─────────┐
+                │                    │         │         │
+                │                    ▼         ▼         ▼
+                │                 Service 1 Service 2 ... Service 50
+                │                    │         │
+                │                    ▼         ▼
+                │                 Workflow  Workflow
+                │                    │         │
+                │                    ▼         ▼
+                │                  Rules     Rules
+                │                    │         │
+                │                    ▼         ▼
+                │                 Business  Business
+                │                  Logic      Logic
+                │                    │         │
+                └────────────────────┼─────────┘
+                                     │
+                                     ▼
+                            External Systems
+
+---
+
+98. Final Request Flow
+
+Every message follows:
+
+USER
+ ↓
+React
+ ↓
+POST /api/v1/chat/message
+ ↓
+Authentication
+ ↓
+Load Session
+ ↓
+Load Context
+ ↓
+Load Current Service
+ ↓
+Load Workflow
+ ↓
+Load Current State
+ ↓
+Global Command Check
+ ↓
+Input Validation
+ ↓
+Rule Evaluation
+ ↓
+Context Update
+ ↓
+Business Logic
+ ↓
+External API / DB if required
+ ↓
+Determine Next State
+ ↓
+Build UI Response
+ ↓
+Save User Message
+ ↓
+Save Bot Response
+ ↓
+Save Updated Session
+ ↓
+Update Redis
+ ↓
+Return Response
+ ↓
+React
+ ↓
+Dynamic UI Renderer
+ ↓
+USER
+
+---
+
+99. The Most Important Design Rules
+
+Keep these rules throughout development:
+
+1. Frontend should not own business logic.
+
+2. Backend owns conversation state.
+
+3. Backend owns context.
+
+4. ChatController should be thin.
+
+5. ChatOrchestrator should coordinate, not contain every business rule.
+
+6. Each service owns its workflow.
+
+7. Each service owns its business logic.
+
+8. Common functionality belongs to Chat Core.
+
+9. Complex business logic should remain code-driven.
+
+10. Simple workflow structure can become configuration-driven.
+
+11. Persist every message.
+
+12. Redis handles active session state.
+
+13. PostgreSQL handles permanent history.
+
+14. Never trust frontend state.
+
+15. Never expose backend exceptions.
+
+16. Every workflow must have retry/fallback behavior.
+
+17. Every workflow must have a termination path.
+
+18. Prevent infinite loops.
+
+19. Version workflows.
+
+20. Design for service switching.
+
+21. Build human escalation capability.
+
+22. Don't start with microservices unnecessarily.
+
+23. Use a modular monolith first.
+
+24. Make the application layer stateless.
+
+25. Add LLM later as an intent/entity understanding layer.
+
+26. Never let an LLM directly control critical business transactions.
+
+---
+
+100. Final Recommended Project Strategy
+
+I would build your project in this exact order:
+
+STEP 1
+Authentication
+        ↓
+STEP 2
+Session Management
+        ↓
+STEP 3
+Message Persistence
+        ↓
+STEP 4
+Generic Chat API
+        ↓
+STEP 5
+Conversation Context
+        ↓
+STEP 6
+Workflow Engine
+        ↓
+STEP 7
+Rule Engine
+        ↓
+STEP 8
+Dynamic UI Contract
+        ↓
+STEP 9
+Generic React Renderer
+        ↓
+STEP 10
+Service Registry
+        ↓
+STEP 11
+Service #1
+        ↓
+STEP 12
+Service #2
+        ↓
+STEP 13
+Service #3
+        ↓
+STEP 14
+Redis
+        ↓
+STEP 15
+Error / Retry / Loop Handling
+        ↓
+STEP 16
+Logging + Monitoring
+        ↓
+STEP 17
+Workflow Versioning
+        ↓
+STEP 18
+Agent Escalation
+        ↓
+STEP 19
+Scale Testing
+        ↓
+STEP 20
+Add remaining services
+        ↓
+STEP 21
+LLM Intent Detection
+        ↓
+STEP 22
+LLM Entity Extraction
+        ↓
+STEP 23
+RAG / Knowledge Base
+        ↓
+STEP 24
+Hybrid AI + Deterministic Workflow
+
+Final Architecture Decision
+
+For your specific requirement, the best starting architecture is:
+
+React + TypeScript
+        +
+Spring Boot
+        +
+PostgreSQL
+        +
+Redis
+        +
+Modular Service Architecture
+        +
+State Machine
+        +
+Rule Engine
+        +
+Dynamic UI Contract
+
+Do not start with 50 microservices.
+
+Start with:
+
+ONE Spring Boot application
+        |
+        ├── Chat Core
+        |
+        ├── Workflow Engine
+        |
+        ├── Rule Engine
+        |
+        ├── Session Manager
+        |
+        ├── Context Manager
+        |
+        ├── Service Registry
+        |
+        ├── Service 01
+        ├── Service 02
+        ├── Service 03
+        └── ...
+
+This gives you the scalability and separation of a large system without the operational complexity of 50 microservices.
+
+Then, when a particular service becomes large or needs independent scaling, you can extract that service into its own microservice without changing the frontend or the fundamental Chat API contract.
+
+Most importantly, if you later receive LLM access, you don't throw this architecture away. You simply insert:
+
+                 LLM
+                  │
+                  ▼
+          Intent / Entity Layer
+                  │
+                  ▼
+          Existing Service Resolver
+                  │
+                  ▼
+          Existing Workflow Engine
+                  │
+                  ▼
+          Existing Business Logic
+
+That gives you a hybrid conversational platform: natural-language understanding from AI, but deterministic, auditable and safe business execution from your backend.
