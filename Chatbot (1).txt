@@ -1,0 +1,20 @@
+Refer this image i want to show the stages of completion of the stages according to this department or stage like i will explain the flow implement it in chatbot give me all the conditions handled properly 
+
+First user will be raised SR in crm and after that user want to check the status of case where it is rn whats pending and whats completed if any error or issue show that this flow with the very user friendly ui and ux user should able to understand exactly where the case is what's happening in background 
+Im calling flc case analysis api where it gives me array of object of crm, ngin, exception, servicing, disbursement, payout, dispatch
+
+So the flow is like the now i will tell you happy flow
+
+1. If crm has sr means if in api response crm has data then further flow should be shown else show no sr raised please raise sr first show user friendly messages
+2. If sr not found then check the ngin object whether it is eligible for flc it has one field flc expiry if expired show not able to proceed flc process as the policy is not eligible if eligible and no sr show please raise sr 
+3. If we found sr and if check servicing has object if yes that means crm is completed if no object means crm is in progress
+4. If servicing has object and exception has status as active then it is pending in ho ps and based on servicing statuses like new - ps team pending not completed yet, valid failed published - show IT team working on it, if igo check ps team pending and in this case if servicing has status as igo check that means crm must have some error shown for that sr that time show crm pending and show the error in this case only show crm in progress and error message 
+5. If servicing is completed or failed and exception is approved and if the disbursement has object that means hops is completed else check the accounting what status it has and what error it show this time it team pending working on it, and if disbursement has data show whichever status is created or extracted and if extracted that means payout must be generated and disbursement is completed else it teams is working on it if stb or paid status in payout payout is completed else in progress 
+6.  If payout pay mode has cheque value show dispatch stage as well 
+
+
+Simpleer ui user must be understandable where is the case now how it is moving and every edge case rather than this should show something generic message like that will make user wait or don't make panic do better content writing 
+
+Change the completion stages very clearly show crm servicing exception accounting based on condition if servicing exception are completed and disbursement no data, disbursement, payout, dispatch if pay mode is checque and all above conditions and statement consider very clearly everything should be covered chage the stages ui to be shown should be very very ui uc friendly let user understand every flow properly
+
+Give me proper content text for each state and failure and every scenario 
